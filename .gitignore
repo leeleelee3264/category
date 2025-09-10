@@ -37,6 +37,10 @@ Thumbs.db
 *.mv.db
 *.trace.db
 
+# Project specific - 과제 관련 메타 파일들
+CLAUDE.md
+REFERENCE.md
+REQUEST.md
 
 # Compiled class files
 *.class
