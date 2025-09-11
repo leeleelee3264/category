@@ -5,6 +5,7 @@ import me.leelee.category.dto.CategoryCreateRequest;
 import me.leelee.category.dto.CategoryResult;
 import me.leelee.category.exception.CategoryException;
 import me.leelee.category.repository.CategoryRepository;
+import me.leelee.category.validator.CategoryValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -20,6 +21,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
@@ -29,6 +34,9 @@ class CategoryServiceTest {
 
     @Mock
     private CategoryRepository categoryRepository;
+
+    @Mock
+    private CategoryValidator categoryValidator;
 
     @InjectMocks
     private CategoryService categoryService;
@@ -53,14 +61,14 @@ class CategoryServiceTest {
         void createRootCategory_Success() {
             // given
             CategoryCreateRequest request = new CategoryCreateRequest("전자제품", null);
-            Category newCategory = new Category("전자제품");
             
             savedCategory = new Category("전자제품");
             setFieldValue(savedCategory, "id", 1L);
             setFieldValue(savedCategory, "depth", 0);
 
-            given(categoryRepository.existsByNameAndParentId("전자제품", null))
-                    .willReturn(false);
+            // Validator는 검증 통과
+            doNothing().when(categoryValidator)
+                    .validateNameUniqueness(eq("전자제품"), isNull(), isNull());
             given(categoryRepository.save(any(Category.class)))
                     .willReturn(savedCategory);
 
@@ -72,8 +80,8 @@ class CategoryServiceTest {
             assertThat(result.name()).isEqualTo("전자제품");
             assertThat(result.parentId()).isNull();
             
-            verify(categoryRepository, times(1)).existsByNameAndParentId("전자제품", null);
-            verify(categoryRepository, times(1)).save(any(Category.class));
+            verify(categoryValidator).validateNameUniqueness("전자제품", null, null);
+            verify(categoryRepository).save(any(Category.class));
         }
 
         @Test
@@ -89,8 +97,9 @@ class CategoryServiceTest {
 
             given(categoryRepository.findById(1L))
                     .willReturn(Optional.of(parentCategory));
-            given(categoryRepository.existsByNameAndParentId("스마트폰", 1L))
-                    .willReturn(false);
+            // Validator는 검증 통과
+            doNothing().when(categoryValidator)
+                    .validateNameUniqueness(eq("스마트폰"), eq(1L), eq(parentCategory));
             given(categoryRepository.save(any(Category.class)))
                     .willReturn(savedCategory);
 
@@ -102,9 +111,9 @@ class CategoryServiceTest {
             assertThat(result.name()).isEqualTo("스마트폰");
             assertThat(result.parentId()).isEqualTo(1L);
 
-            verify(categoryRepository, times(1)).findById(1L);
-            verify(categoryRepository, times(1)).existsByNameAndParentId("스마트폰", 1L);
-            verify(categoryRepository, times(1)).save(any(Category.class));
+            verify(categoryRepository).findById(1L);
+            verify(categoryValidator).validateNameUniqueness("스마트폰", 1L, parentCategory);
+            verify(categoryRepository).save(any(Category.class));
         }
 
         @Test
@@ -121,43 +130,30 @@ class CategoryServiceTest {
                     .isInstanceOf(CategoryException.NotFound.class)
                     .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
 
-            verify(categoryRepository, never()).existsByNameAndParentId(anyString(), anyLong());
+            verify(categoryRepository).findById(999L);
+            verify(categoryValidator, never()).validateNameUniqueness(anyString(), anyLong(), any());
             verify(categoryRepository, never()).save(any(Category.class));
         }
 
         @Test
-        @DisplayName("실패 - 부모와 동일한 이름")
-        void createChildCategory_SameNameAsParent_Fail() {
+        @DisplayName("실패 - Validator에서 예외 발생")
+        void createCategory_ValidationFail() {
             // given
             CategoryCreateRequest request = new CategoryCreateRequest("전자제품", 1L);
 
             given(categoryRepository.findById(1L))
                     .willReturn(Optional.of(parentCategory));
+            doThrow(new CategoryException.DuplicateName("부모 카테고리와 동일한 이름"))
+                    .when(categoryValidator)
+                    .validateNameUniqueness(eq("전자제품"), eq(1L), eq(parentCategory));
 
             // when & then
             assertThatThrownBy(() -> categoryService.createCategory(request))
                     .isInstanceOf(CategoryException.DuplicateName.class)
-                    .hasMessageContaining("부모 카테고리와 동일한 '전자제품' 이름의 카테고리는 생성할 수 없습니다.");
+                    .hasMessageContaining("부모 카테고리와 동일한 이름");
 
-            verify(categoryRepository, never()).save(any(Category.class));
-        }
-
-        @Test
-        @DisplayName("실패 - 형제와 동일한 이름")
-        void createChildCategory_SameNameAsSibling_Fail() {
-            // given
-            CategoryCreateRequest request = new CategoryCreateRequest("스마트폰", 1L);
-
-            given(categoryRepository.findById(1L))
-                    .willReturn(Optional.of(parentCategory));
-            given(categoryRepository.existsByNameAndParentId("스마트폰", 1L))
-                    .willReturn(true);
-
-            // when & then
-            assertThatThrownBy(() -> categoryService.createCategory(request))
-                    .isInstanceOf(CategoryException.DuplicateName.class)
-                    .hasMessageContaining("같은 부모 아래에 '스마트폰' 이름의 카테고리가 이미 존재합니다");
-
+            verify(categoryRepository).findById(1L);
+            verify(categoryValidator).validateNameUniqueness("전자제품", 1L, parentCategory);
             verify(categoryRepository, never()).save(any(Category.class));
         }
     }

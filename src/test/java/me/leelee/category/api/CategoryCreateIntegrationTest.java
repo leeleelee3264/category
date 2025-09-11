@@ -75,7 +75,7 @@ class CategoryCreateIntegrationTest {
         }
 
         @Test
-        @DisplayName("동일한 부모 아래 여러 자식 카테고리 생성")
+        @DisplayName("루트 카테고리가 아닌 카테고리 생성")
         void createMultipleChildrenUnderSameParent() throws Exception {
             // 부모 카테고리 생성
             CategoryCreateRequest parentRequest = new CategoryCreateRequest("전자제품", null);
@@ -100,7 +100,7 @@ class CategoryCreateIntegrationTest {
 
 
             // DB 검증
-            assertThat(categoryRepository.count()).isEqualTo(5); // 부모 1 + 자식 4
+            assertThat(categoryRepository.count()).isEqualTo(2);
             
             Category parent = categoryRepository.findById(parentId).orElseThrow();
             assertThat(parent.getChildren()).hasSize(1);
@@ -135,7 +135,7 @@ class CategoryCreateIntegrationTest {
                             .content(objectMapper.writeValueAsString(duplicateChild)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.success").value(false))
-                    .andExpect(jsonPath("$.message").value("같은 부모 아래에 '스마트폰' 이름의 카테고리가 이미 존재합니다."));
+                    .andExpect(jsonPath("$.message").value("동일 위치에 '스마트폰' 카테고리가 이미 존재합니다."));
 
             // DB 검증 - 두 번째 카테고리는 생성되지 않아야 함
             assertThat(categoryRepository.count()).isEqualTo(2); // 부모 1 + 자식 1
@@ -162,7 +162,7 @@ class CategoryCreateIntegrationTest {
                             .content(objectMapper.writeValueAsString(childRequest)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.success").value(false))
-                    .andExpect(jsonPath("$.message").value("부모 카테고리와 동일한 '전자제품' 이름의 카테고리는 생성할 수 없습니다."));
+                    .andExpect(jsonPath("$.message").value("부모 카테고리와 동일한 '전자제품' 이름은 사용할 수 없습니다."));
 
             // DB 검증
             assertThat(categoryRepository.count()).isEqualTo(1); // 부모만 존재
@@ -235,6 +235,37 @@ class CategoryCreateIntegrationTest {
             
             assertThat(parent2.getChildren()).hasSize(1);
             assertThat(parent2.getChildren().get(0).getName()).isEqualTo("세일상품");
+        }
+
+        @Test
+        @DisplayName("루트 카테고리간 중복 이름으로 생성 시 실패")
+        void createDuplicateRootCategoryName_Fail() throws Exception {
+            // 첫 번째 루트 카테고리 생성
+            CategoryCreateRequest firstRootRequest = new CategoryCreateRequest("전자제품", null);
+            mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(firstRootRequest)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.name").value("전자제품"))
+                    .andExpect(jsonPath("$.data.parentId").doesNotExist());
+
+            // 동일한 이름으로 두 번째 루트 카테고리 생성 시도 - 실패해야 함
+            CategoryCreateRequest duplicateRootRequest = new CategoryCreateRequest("전자제품", null);
+            mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(duplicateRootRequest)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.message").value("동일 위치에 '전자제품' 카테고리가 이미 존재합니다."));
+
+            // DB 검증 - 하나의 루트 카테고리만 존재해야 함
+            assertThat(categoryRepository.count()).isEqualTo(1);
+            
+            // 생성된 루트 카테고리가 올바른지 확인
+            Category savedRoot = categoryRepository.findAll().get(0);
+            assertThat(savedRoot.getName()).isEqualTo("전자제품");
+            assertThat(savedRoot.getParent()).isNull();
+            assertThat(savedRoot.getDepth()).isEqualTo(0);
         }
     }
 
