@@ -2,11 +2,13 @@ package me.leelee.category.service;
 
 import me.leelee.category.domain.Category;
 import me.leelee.category.dto.CategoryCreateRequest;
-import me.leelee.category.dto.CategoryDto;
+import me.leelee.category.dto.CategoryResult;
 import me.leelee.category.exception.CategoryException;
 import me.leelee.category.repository.CategoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
@@ -19,7 +21,7 @@ public class CategoryService {
     }
     
     @Transactional
-    public CategoryDto createCategory(CategoryCreateRequest request) {
+    public CategoryResult createCategory(CategoryCreateRequest request) {
 
         Category parent = null;
 
@@ -38,9 +40,25 @@ public class CategoryService {
         }
         
         Category saved = categoryRepository.save(category);
-        return CategoryDto.from(saved);
+        return CategoryResult.from(saved);
     }
 
+    public List<CategoryResult> getAllCategories() {
+        List<Category> allCategories = categoryRepository.findAll();
+
+        return allCategories.stream()
+                .filter(category -> category.getParent() == null)
+                .map(CategoryResult::from)
+                .toList();
+    }
+
+    public CategoryResult getCategoryWithChildren(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new CategoryException.NotFound(id));
+        return CategoryResult.from(category);
+    }
+
+    // TODO: 지금 좀 구린 구조. 부모와 형제 이름 체크하는 함수로 쪼갤까 싶음
     private void validateCategoryName(String name, Long parentId, Category parent) {
         // 1. 부모와 동일한 이름 체크 (루트 카테고리는 부모가 없으므로 체크 불필요)
         if (parent != null && parent.getName().equals(name)) {
