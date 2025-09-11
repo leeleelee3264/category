@@ -13,8 +13,8 @@ public class CategoryException {
 
     // 중복된 카테고리 이름
     public static class DuplicateName extends GlobalException.BadRequestException {
-        public DuplicateName(String name, Long parentId) {
-            super(String.format("같은 부모 아래에 '%s' 이름의 카테고리가 이미 존재합니다", name));
+        public DuplicateName(String message) {
+            super(message);
         }
     }
 

@@ -20,17 +20,36 @@ public class CategoryService {
     
     @Transactional
     public CategoryDto createCategory(CategoryCreateRequest request) {
-        // 카테고리 생성
+
+        Category parent = null;
+
+        // parentId가 null이면 루트 카테고리를 생성하는 것
+        if (request.parentId() != null) {
+            parent = categoryRepository.findById(request.parentId())
+                    .orElseThrow(() -> new CategoryException.NotFound(request.parentId()));
+        }
+
+        validateCategoryName(request.name(), request.parentId(), parent);
+
         Category category = new Category(request.name());
 
-        // 부모 카테고리 설정 (있는 경우)
-        if (request.parentId() != null) {
-            Category parent = categoryRepository.findByIdAndNotDeleted(request.parentId())
-                    .orElseThrow(() -> new CategoryException.NotFound(request.parentId()));
-            category.setParent(parent);
+        if (parent != null) {
+            category.attachToParent(parent);
         }
         
         Category saved = categoryRepository.save(category);
         return CategoryDto.from(saved);
+    }
+
+    private void validateCategoryName(String name, Long parentId, Category parent) {
+        // 1. 부모와 동일한 이름 체크 (루트 카테고리는 부모가 없으므로 체크 불필요)
+        if (parent != null && parent.getName().equals(name)) {
+            throw new CategoryException.DuplicateName(String.format("부모 카테고리와 동일한 '%s' 이름의 카테고리는 생성할 수 없습니다.", name));
+        }
+        
+        // 2. 같은 부모 아래 형제들과 중복 체크
+        if (categoryRepository.existsByNameAndParentId(name, parentId)) {
+            throw new CategoryException.DuplicateName(String.format("같은 부모 아래에 '%s' 이름의 카테고리가 이미 존재합니다.", name));
+        }
     }
 }

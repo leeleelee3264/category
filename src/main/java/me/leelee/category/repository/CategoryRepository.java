@@ -10,7 +10,7 @@ import java.util.Optional;
 
 @Repository
 public interface CategoryRepository extends JpaRepository<Category, Long> {
-    // TODO: Query를 안 쓰는 게 좋을 수 있다. -> 그렇게 복잡한 쿼리가 아님
-    @Query("SELECT c FROM Category c WHERE c.deleted = false AND c.id = :id")
-    Optional<Category> findByIdAndNotDeleted(@Param("id") Long id);
+    
+    // 같은 부모 아래 동일한 이름 체크 (parentId가 null이면 루트 카테고리들끼리 체크)
+    boolean existsByNameAndParentId(String name, Long parentId);
 }

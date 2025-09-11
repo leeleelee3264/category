@@ -22,6 +22,6 @@ public class CategoryController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CategoryDto> createCategory(@Valid @RequestBody CategoryCreateRequest request) {
         CategoryDto created = categoryService.createCategory(request);
-        return ApiResponse.success(created, HttpStatus.CREATED);
+        return ApiResponse.success(created);
     }
 }
