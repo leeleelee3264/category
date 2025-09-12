@@ -2,7 +2,6 @@ package me.leelee.category.common.dto;
 
 
 import lombok.Builder;
-import org.springframework.http.HttpStatus;
 
 @Builder
 public record ApiResponse<T>(

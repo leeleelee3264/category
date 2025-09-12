@@ -30,7 +30,6 @@ class CategoryValidatorTest {
 
     @BeforeEach
     void setUp() {
-        // TODO: 테스트들끼리 가라 데이터 만드는 방법 통일 필요
         parentCategory = createCategory(1L, "전자제품", null);
     }
 
@@ -302,7 +301,6 @@ class CategoryValidatorTest {
         return category;
     }
 
-    // TODO: service와 동일한 방식이라서 통합 필요
     private void setFieldValue(Object target, String fieldName, Object value) {
         try {
             var field = target.getClass().getDeclaredField(fieldName);

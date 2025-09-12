@@ -47,7 +47,6 @@ class CategoryServiceTest {
 
     @BeforeEach
     void setUp() {
-        // TODO: 혼자 외롭게 떨어져있는 setup ㅠㅠ 이것도 fixture와 함께 손을 봐야 할듯
         parentCategory = new Category("전자제품");
         setFieldValue(parentCategory, "id", 1L);
         setFieldValue(parentCategory, "depth", 0);
