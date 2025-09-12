@@ -3,6 +3,7 @@ package me.leelee.category.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import me.leelee.category.domain.Category;
 import me.leelee.category.dto.CategoryCreateRequest;
+import me.leelee.category.dto.CategoryUpdateRequest;
 import me.leelee.category.repository.CategoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 @DisplayName("Category 통합 테스트")
-class CategoryCreateIntegrationTest {
+class CategoryIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -408,4 +410,5 @@ class CategoryCreateIntegrationTest {
         }
 
     }
+
 }

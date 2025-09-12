@@ -3,6 +3,7 @@ package me.leelee.category.service;
 import me.leelee.category.domain.Category;
 import me.leelee.category.dto.CategoryCreateRequest;
 import me.leelee.category.dto.CategoryResult;
+import me.leelee.category.dto.CategoryUpdateRequest;
 import me.leelee.category.exception.CategoryException;
 import me.leelee.category.repository.CategoryRepository;
 import me.leelee.category.validator.CategoryValidator;
@@ -53,7 +54,7 @@ class CategoryServiceTest {
     }
 
     @Nested
-    @DisplayName("루트 카테고리 생성")
+    @DisplayName("카테고리 생성")
     class CreateCategory {
 
         @Test
@@ -68,7 +69,7 @@ class CategoryServiceTest {
 
             // Validator는 검증 통과
             doNothing().when(categoryValidator)
-                    .validateNameUniqueness(eq("전자제품"), isNull(), isNull());
+                    .validateName(eq("전자제품"), isNull(), isNull());
             given(categoryRepository.save(any(Category.class)))
                     .willReturn(savedCategory);
 
@@ -80,7 +81,7 @@ class CategoryServiceTest {
             assertThat(result.name()).isEqualTo("전자제품");
             assertThat(result.parentId()).isNull();
             
-            verify(categoryValidator).validateNameUniqueness("전자제품", null, null);
+            verify(categoryValidator).validateName("전자제품", null, null);
             verify(categoryRepository).save(any(Category.class));
         }
 
@@ -99,7 +100,7 @@ class CategoryServiceTest {
                     .willReturn(Optional.of(parentCategory));
             // Validator는 검증 통과
             doNothing().when(categoryValidator)
-                    .validateNameUniqueness(eq("스마트폰"), eq(1L), eq(parentCategory));
+                    .validateName(eq("스마트폰"), eq(1L), eq(parentCategory));
             given(categoryRepository.save(any(Category.class)))
                     .willReturn(savedCategory);
 
@@ -112,7 +113,7 @@ class CategoryServiceTest {
             assertThat(result.parentId()).isEqualTo(1L);
 
             verify(categoryRepository).findById(1L);
-            verify(categoryValidator).validateNameUniqueness("스마트폰", 1L, parentCategory);
+            verify(categoryValidator).validateName("스마트폰", 1L, parentCategory);
             verify(categoryRepository).save(any(Category.class));
         }
 
@@ -131,7 +132,7 @@ class CategoryServiceTest {
                     .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
 
             verify(categoryRepository).findById(999L);
-            verify(categoryValidator, never()).validateNameUniqueness(anyString(), anyLong(), any());
+            verify(categoryValidator, never()).validateName(anyString(), anyLong(), any());
             verify(categoryRepository, never()).save(any(Category.class));
         }
 
@@ -145,7 +146,7 @@ class CategoryServiceTest {
                     .willReturn(Optional.of(parentCategory));
             doThrow(new CategoryException.DuplicateName("부모 카테고리와 동일한 이름"))
                     .when(categoryValidator)
-                    .validateNameUniqueness(eq("전자제품"), eq(1L), eq(parentCategory));
+                    .validateName(eq("전자제품"), eq(1L), eq(parentCategory));
 
             // when & then
             assertThatThrownBy(() -> categoryService.createCategory(request))
@@ -153,7 +154,7 @@ class CategoryServiceTest {
                     .hasMessageContaining("부모 카테고리와 동일한 이름");
 
             verify(categoryRepository).findById(1L);
-            verify(categoryValidator).validateNameUniqueness("전자제품", 1L, parentCategory);
+            verify(categoryValidator).validateName("전자제품", 1L, parentCategory);
             verify(categoryRepository, never()).save(any(Category.class));
         }
     }
@@ -303,6 +304,256 @@ class CategoryServiceTest {
                     .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
             
             verify(categoryRepository, times(1)).findById(999L);
+        }
+    }
+
+    @Nested
+    @DisplayName("카테고리 수정")
+    class UpdateCategory {
+
+        @Test
+        @DisplayName("성공 - 이름만 변경 (부모 변경 안 함)")
+        void updateCategory_OnlyName_Success() {
+            // given: 기존에 부모가 있는 카테고리에서 이름만 변경, parentId는 무시됨
+            Category existingCategory = new Category("전자제품");
+            Category parentCategory = new Category("제품");
+            setFieldValue(existingCategory, "id", 1L);
+            setFieldValue(existingCategory, "parent", parentCategory);
+            setFieldValue(existingCategory, "depth", 1);
+            setFieldValue(parentCategory, "id", 2L);
+            setFieldValue(parentCategory, "depth", 0);
+
+            CategoryUpdateRequest request = new CategoryUpdateRequest("디지털기기", 999L, false);
+
+            given(categoryRepository.findById(1L))
+                    .willReturn(Optional.of(existingCategory));
+            doNothing().when(categoryValidator)
+                    .validateName("디지털기기", 2L, parentCategory);
+            given(categoryRepository.save(existingCategory))
+                    .willReturn(existingCategory);
+
+            // when
+            CategoryResult result = categoryService.updateCategory(1L, request);
+
+            // then
+            assertThat(result.id()).isEqualTo(1L);
+            assertThat(result.name()).isEqualTo("디지털기기");
+            assertThat(result.parentId()).isEqualTo(2L); // 기존 부모 유지
+            assertThat(existingCategory.getName()).isEqualTo("디지털기기");
+
+            verify(categoryRepository).findById(1L);
+            verify(categoryRepository, never()).findById(999L); // parentId=999L이지만 changeParent=false라서 조회 안함
+            verify(categoryValidator).validateName("디지털기기", 2L, parentCategory);
+            verify(categoryValidator, never()).validateCircularReference(any(), any()); // changeParent=false라서 호출 안됨
+            verify(categoryRepository).save(existingCategory);
+        }
+
+        @Test
+        @DisplayName("성공 - 이름 변경 & 루트로 이동")
+        void updateCategory_NameAndMoveToRoot_Success() {
+            // given: 자식 카테고리를 루트로 이동하면서 이름도 변경
+            Category existingCategory = new Category("스마트폰");
+            Category oldParent = new Category("전자제품");
+            setFieldValue(existingCategory, "id", 2L);
+            setFieldValue(existingCategory, "parent", oldParent);
+            setFieldValue(existingCategory, "depth", 1);
+            setFieldValue(oldParent, "id", 1L);
+            setFieldValue(oldParent, "depth", 0);
+
+            CategoryUpdateRequest request = new CategoryUpdateRequest("모바일기기", null, true);
+
+            given(categoryRepository.findById(2L))
+                    .willReturn(Optional.of(existingCategory));
+            doNothing().when(categoryValidator)
+                    .validateName("스마트폰", null, null); // updateParent에서 기존 이름으로 호출
+            doNothing().when(categoryValidator)
+                    .validateName("모바일기기", null, null); // updateName에서 새 이름으로 호출
+            doNothing().when(categoryValidator)
+                    .validateCircularReference(existingCategory, null);
+            given(categoryRepository.save(existingCategory))
+                    .willReturn(existingCategory);
+
+            // when
+            CategoryResult result = categoryService.updateCategory(2L, request);
+
+            // then
+            assertThat(result.id()).isEqualTo(2L);
+            assertThat(result.name()).isEqualTo("모바일기기");
+            assertThat(result.parentId()).isNull();
+            assertThat(existingCategory.getName()).isEqualTo("모바일기기");
+            assertThat(existingCategory.getDepth()).isEqualTo(0); // 루트로 이동
+
+            verify(categoryRepository).findById(2L);
+            verify(categoryValidator).validateName("스마트폰", null, null); // updateParent에서 호출
+            verify(categoryValidator).validateName("모바일기기", null, null); // updateName에서 호출
+            verify(categoryValidator).validateCircularReference(existingCategory, null);
+            verify(categoryRepository).save(existingCategory);
+        }
+
+        @Test
+        @DisplayName("성공 - 이름 변경 & 부모 변경")
+        void updateCategory_NameAndParent_Success() {
+            // given: 다른 부모로 이동하면서 이름도 변경
+            Category existingCategory = new Category("노트북");
+            Category oldParent = new Category("전자제품");
+            Category newParent = new Category("컴퓨터");
+            
+            setFieldValue(existingCategory, "id", 3L);
+            setFieldValue(existingCategory, "parent", oldParent);
+            setFieldValue(existingCategory, "depth", 1);
+            setFieldValue(oldParent, "id", 1L);
+            setFieldValue(oldParent, "depth", 0);
+            setFieldValue(newParent, "id", 2L);
+            setFieldValue(newParent, "depth", 0);
+
+            CategoryUpdateRequest request = new CategoryUpdateRequest("랩톱", 2L, true);
+
+            given(categoryRepository.findById(3L))
+                    .willReturn(Optional.of(existingCategory));
+            given(categoryRepository.findById(2L))
+                    .willReturn(Optional.of(newParent));
+            doNothing().when(categoryValidator)
+                    .validateName("노트북", 2L, newParent); // updateParent에서 기존 이름으로 호출
+            doNothing().when(categoryValidator)
+                    .validateName("랩톱", 2L, newParent); // updateName에서 새 이름으로 호출
+            doNothing().when(categoryValidator)
+                    .validateCircularReference(existingCategory, newParent);
+            given(categoryRepository.save(existingCategory))
+                    .willReturn(existingCategory);
+
+            // when
+            CategoryResult result = categoryService.updateCategory(3L, request);
+
+            // then
+            assertThat(result.id()).isEqualTo(3L);
+            assertThat(result.name()).isEqualTo("랩톱");
+            assertThat(result.parentId()).isEqualTo(2L);
+            assertThat(existingCategory.getName()).isEqualTo("랩톱");
+            assertThat(existingCategory.getDepth()).isEqualTo(1);
+
+            verify(categoryRepository).findById(3L);
+            verify(categoryRepository).findById(2L);
+            verify(categoryValidator).validateName("노트북", 2L, newParent); // updateParent에서 호출
+            verify(categoryValidator).validateName("랩톱", 2L, newParent); // updateName에서 호출
+            verify(categoryValidator).validateCircularReference(existingCategory, newParent);
+            verify(categoryRepository).save(existingCategory);
+        }
+
+        @Test
+        @DisplayName("실패 - 존재하지 않는 카테고리 수정")
+        void updateCategory_NotFound_Fail() {
+            // given
+            CategoryUpdateRequest request = new CategoryUpdateRequest("새이름", null, false);
+
+            given(categoryRepository.findById(999L))
+                    .willReturn(Optional.empty());
+
+            // when & then
+            assertThatThrownBy(() -> categoryService.updateCategory(999L, request))
+                    .isInstanceOf(CategoryException.NotFound.class)
+                    .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
+
+            verify(categoryRepository).findById(999L);
+            verify(categoryValidator, never()).validateName(anyString(), anyLong(), any());
+            verify(categoryValidator, never()).validateCircularReference(any(), any());
+            verify(categoryRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("실패 - 부모 카테고리를 찾을 수 없음")
+        void updateCategory_ParentNotFound_Fail() {
+            // given
+            Category existingCategory = new Category("스마트폰");
+            setFieldValue(existingCategory, "id", 2L);
+
+            CategoryUpdateRequest request = new CategoryUpdateRequest("모바일", 999L, true);
+
+            given(categoryRepository.findById(2L))
+                    .willReturn(Optional.of(existingCategory));
+            given(categoryRepository.findById(999L))
+                    .willReturn(Optional.empty());
+
+            // when & then
+            assertThatThrownBy(() -> categoryService.updateCategory(2L, request))
+                    .isInstanceOf(CategoryException.NotFound.class)
+                    .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
+
+            verify(categoryRepository).findById(2L);
+            verify(categoryRepository).findById(999L);
+            verify(categoryValidator, never()).validateName(anyString(), anyLong(), any());
+            verify(categoryValidator, never()).validateCircularReference(any(), any());
+            verify(categoryRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("실패 - Validator에서 예외 발생시 전파")
+        void updateCategory_ValidationFail() {
+            // given
+            Category existingCategory = new Category("스마트폰");
+            setFieldValue(existingCategory, "id", 2L);
+
+            CategoryUpdateRequest request = new CategoryUpdateRequest("전자제품", null, false);
+
+            given(categoryRepository.findById(2L))
+                    .willReturn(Optional.of(existingCategory));
+            doThrow(new CategoryException.DuplicateName("부모 카테고리와 동일한 이름"))
+                    .when(categoryValidator)
+                    .validateName("전자제품", null, null);
+
+            // when & then
+            assertThatThrownBy(() -> categoryService.updateCategory(2L, request))
+                    .isInstanceOf(CategoryException.DuplicateName.class)
+                    .hasMessageContaining("부모 카테고리와 동일한 이름");
+
+            verify(categoryRepository).findById(2L);
+            verify(categoryValidator).validateName("전자제품", null, null);
+            verify(categoryValidator, never()).validateCircularReference(any(), any());
+            verify(categoryRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("성공 - 부모만 변경 (이름 변경 안 함)")
+        void updateCategory_OnlyParent_Success() {
+            // given: 이름은 그대로 두고 부모만 변경
+            Category existingCategory = new Category("스마트폰");
+            Category oldParent = new Category("전자제품");
+            Category newParent = new Category("모바일기기");
+            
+            setFieldValue(existingCategory, "id", 2L);
+            setFieldValue(existingCategory, "parent", oldParent);
+            setFieldValue(existingCategory, "depth", 1);
+            setFieldValue(oldParent, "id", 1L);
+            setFieldValue(oldParent, "depth", 0);
+            setFieldValue(newParent, "id", 3L);
+            setFieldValue(newParent, "depth", 0);
+
+            CategoryUpdateRequest request = new CategoryUpdateRequest(null, 3L, true);
+
+            given(categoryRepository.findById(2L))
+                    .willReturn(Optional.of(existingCategory));
+            given(categoryRepository.findById(3L))
+                    .willReturn(Optional.of(newParent));
+            doNothing().when(categoryValidator)
+                    .validateCircularReference(existingCategory, newParent);
+            doNothing().when(categoryValidator)
+                    .validateName("스마트폰", 3L, newParent);
+            given(categoryRepository.save(existingCategory))
+                    .willReturn(existingCategory);
+
+            // when
+            CategoryResult result = categoryService.updateCategory(2L, request);
+
+            // then
+            assertThat(result.id()).isEqualTo(2L);
+            assertThat(result.name()).isEqualTo("스마트폰"); // 이름 변경 없음
+            assertThat(result.parentId()).isEqualTo(3L);
+            assertThat(existingCategory.getName()).isEqualTo("스마트폰");
+
+            verify(categoryRepository).findById(2L);
+            verify(categoryRepository).findById(3L);
+            verify(categoryValidator).validateCircularReference(existingCategory, newParent);
+            verify(categoryValidator).validateName("스마트폰", 3L, newParent);
+            verify(categoryRepository).save(existingCategory);
         }
     }
 

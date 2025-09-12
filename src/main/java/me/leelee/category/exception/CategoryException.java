@@ -24,5 +24,9 @@ public class CategoryException {
             super(String.format("순환 참조가 발생합니다: 카테고리 %d -> 부모 %d",
                     categoryId, parentId));
         }
+        
+        public CircularReference(String message) {
+            super(message);
+        }
     }
 }

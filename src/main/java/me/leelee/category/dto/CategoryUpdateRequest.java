@@ -1,0 +1,14 @@
+package me.leelee.category.dto;
+
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+public record CategoryUpdateRequest(
+    @Size(max = 100, message = "카테고리 이름은 100자를 초과할 수 없습니다")
+    String name,
+    
+    @Positive(message = "부모 카테고리 ID는 양수여야 합니다")
+    Long parentId,
+    
+    boolean changeParent
+) {}

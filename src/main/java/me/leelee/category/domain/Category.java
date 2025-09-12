@@ -58,10 +58,69 @@ public class Category {
 
     public void attachToParent(Category parent) {
         this.parent = parent;
+
         if (parent != null) {
             this.depth = parent.getDepth() + 1;
-            // 양방향 관계 설정
+
             parent.getChildren().add(this);
         }
+    }
+
+    public void updateName(String name) {
+        this.name = name;
+    }
+
+    public void moveToRoot() {
+        if (isRoot()) {
+            return;
+        }
+        
+        this.parent.getChildren().remove(this);
+        this.parent = null;
+        
+        this.depth = 0;
+        recalculateChildrenDepth();
+    }
+
+    public void moveToParent(Category newParent) {
+        if (!isRoot()) {
+            this.parent.getChildren().remove(this);
+        }
+        
+        this.parent = newParent;
+        newParent.getChildren().add(this);
+        
+        this.depth = newParent.getDepth() + 1;
+        recalculateChildrenDepth();
+    }
+
+    public boolean isRoot() {
+        return parent == null;
+    }
+
+    private void recalculateDepth() {
+        this.depth = parent.getDepth() + 1;
+        recalculateChildrenDepth();
+    }
+
+    private void recalculateChildrenDepth() {
+        for (Category child : children) {
+            child.recalculateDepth();
+        }
+    }
+
+    public boolean isDescendantOf(Category potentialAncestor) {
+        if (potentialAncestor == null) {
+            return false;
+        }
+        
+        Category current = this;
+        while (current != null) {
+            if (current.equals(potentialAncestor)) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
     }
 }

@@ -30,6 +30,7 @@ class CategoryValidatorTest {
 
     @BeforeEach
     void setUp() {
+        // TODO: 테스트들끼리 가라 데이터 만드는 방법 통일 필요
         parentCategory = createCategory(1L, "전자제품", null);
     }
 
@@ -38,11 +39,11 @@ class CategoryValidatorTest {
     class ValidateNameNotSameAsParent {
 
         @Test
-        @DisplayName("성공 - 부모가 null일 때 (루트 카테고리)")
+        @DisplayName("성공 - 루트 카테고리")
         void validateNameUniqueness_ParentIsNull_Success() {
             // given & when & then
             assertThatCode(() -> 
-                categoryValidator.validateNameUniqueness("전자제품", null, null))
+                categoryValidator.validateName("전자제품", null, null))
                 .doesNotThrowAnyException();
         }
 
@@ -55,7 +56,7 @@ class CategoryValidatorTest {
 
             // when & then
             assertThatCode(() -> 
-                categoryValidator.validateNameUniqueness("스마트폰", 1L, parentCategory))
+                categoryValidator.validateName("스마트폰", 1L, parentCategory))
                 .doesNotThrowAnyException();
         }
 
@@ -64,7 +65,7 @@ class CategoryValidatorTest {
         void validateNameUniqueness_SameAsParent_Fail() {
             // given & when & then
             assertThatThrownBy(() -> 
-                categoryValidator.validateNameUniqueness("전자제품", 1L, parentCategory))
+                categoryValidator.validateName("전자제품", 1L, parentCategory))
                 .isInstanceOf(CategoryException.DuplicateName.class)
                 .hasMessageContaining("부모 카테고리와 동일한 '전자제품' 이름은 사용할 수 없습니다");
         }
@@ -75,6 +76,33 @@ class CategoryValidatorTest {
     class ValidateNameUniquenessAmongSiblings {
 
         @Test
+        @DisplayName("성공 - 루트 카테고리간 중복 없음")
+        void validateNameUniqueness_NoRootDuplicate_Success() {
+            // given
+            given(categoryRepository.existsByNameAndParentId("전자제품", null))
+                    .willReturn(false);
+
+            // when & then
+            assertThatCode(() ->
+                    categoryValidator.validateName("전자제품", null, null))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("실패 - 루트 카테고리간 중복 존재")
+        void validateNameUniqueness_RootDuplicate_Fail() {
+            // given
+            given(categoryRepository.existsByNameAndParentId("전자제품", null))
+                    .willReturn(true);
+
+            // when & then
+            assertThatThrownBy(() ->
+                    categoryValidator.validateName("전자제품", null, null))
+                    .isInstanceOf(CategoryException.DuplicateName.class)
+                    .hasMessageContaining("동일 위치에 '전자제품' 카테고리가 이미 존재합니다");
+        }
+
+        @Test
         @DisplayName("성공 - 같은 부모 아래 중복 이름 없음")
         void validateNameUniqueness_NoSiblingDuplicate_Success() {
             // given
@@ -83,7 +111,7 @@ class CategoryValidatorTest {
 
             // when & then
             assertThatCode(() -> 
-                categoryValidator.validateNameUniqueness("스마트폰", 1L, parentCategory))
+                categoryValidator.validateName("스마트폰", 1L, parentCategory))
                 .doesNotThrowAnyException();
         }
 
@@ -96,41 +124,9 @@ class CategoryValidatorTest {
 
             // when & then
             assertThatThrownBy(() -> 
-                categoryValidator.validateNameUniqueness("스마트폰", 1L, parentCategory))
+                categoryValidator.validateName("스마트폰", 1L, parentCategory))
                 .isInstanceOf(CategoryException.DuplicateName.class)
                 .hasMessageContaining("동일 위치에 '스마트폰' 카테고리가 이미 존재합니다");
-        }
-    }
-
-    @Nested
-    @DisplayName("루트 카테고리간 중복 검증")
-    class ValidateRootCategoryUniqueness {
-
-        @Test
-        @DisplayName("성공 - 루트 카테고리간 중복 없음")
-        void validateNameUniqueness_NoRootDuplicate_Success() {
-            // given
-            given(categoryRepository.existsByNameAndParentId("전자제품", null))
-                    .willReturn(false);
-
-            // when & then
-            assertThatCode(() -> 
-                categoryValidator.validateNameUniqueness("전자제품", null, null))
-                .doesNotThrowAnyException();
-        }
-
-        @Test
-        @DisplayName("실패 - 루트 카테고리간 중복 존재")
-        void validateNameUniqueness_RootDuplicate_Fail() {
-            // given
-            given(categoryRepository.existsByNameAndParentId("전자제품", null))
-                    .willReturn(true);
-
-            // when & then
-            assertThatThrownBy(() -> 
-                categoryValidator.validateNameUniqueness("전자제품", null, null))
-                .isInstanceOf(CategoryException.DuplicateName.class)
-                .hasMessageContaining("동일 위치에 '전자제품' 카테고리가 이미 존재합니다");
         }
     }
 
@@ -148,7 +144,7 @@ class CategoryValidatorTest {
 
             // when & then - 다른 부모 아래서는 같은 이름 허용
             assertThatCode(() -> 
-                categoryValidator.validateNameUniqueness("커버", 2L, otherParent))
+                categoryValidator.validateName("커버", 2L, otherParent))
                 .doesNotThrowAnyException();
         }
 
@@ -159,9 +155,92 @@ class CategoryValidatorTest {
             
             // when & then - 부모 검증에서 먼저 실패
             assertThatThrownBy(() -> 
-                categoryValidator.validateNameUniqueness("전자제품", 1L, parentCategory))
+                categoryValidator.validateName("전자제품", 1L, parentCategory))
                 .isInstanceOf(CategoryException.DuplicateName.class)
                 .hasMessageContaining("부모 카테고리와 동일한");
+        }
+    }
+
+    @Nested
+    @DisplayName("순환 참조 검증")
+    class ValidateCircularReference {
+
+        @Test
+        @DisplayName("실패 - 자기 자신을 부모로 설정")
+        void validateCircularReference_SelfAsParent_Fail() {
+            // given
+            Category categoryA = createCategory(1L, "전자제품", null);
+
+            // when & then
+            assertThatThrownBy(() -> 
+                categoryValidator.validateCircularReference(categoryA, categoryA))
+                .isInstanceOf(CategoryException.CircularReference.class)
+                .hasMessageContaining("자기 자신을 부모로 설정할 수 없습니다");
+        }
+
+        @Test
+        @DisplayName("실패 - 직계 자식을 부모로 설정")
+        void validateCircularReference_DirectChildAsParent_Fail() {
+            // given: A→B 구조
+            Category categoryA = createCategory(1L, "전자제품", null);
+            Category categoryB = createCategory(2L, "스마트폰", categoryA);
+            categoryA.getChildren().add(categoryB);
+
+            // when & then - A의 부모를 B로 설정 시도
+            assertThatThrownBy(() -> 
+                categoryValidator.validateCircularReference(categoryA, categoryB))
+                .isInstanceOf(CategoryException.CircularReference.class)
+                .hasMessageContaining("순환 참조가 발생합니다");
+        }
+
+        @Test
+        @DisplayName("실패 - 깊은 자손을 부모로 설정")
+        void validateCircularReference_DeepDescendantAsParent_Fail() {
+            // given: A→B→C→D 구조
+            Category categoryA = createCategory(1L, "전자제품", null);
+            Category categoryB = createCategory(2L, "스마트폰", categoryA);
+            Category categoryC = createCategory(3L, "삼성", categoryB);
+            Category categoryD = createCategory(4L, "갤럭시", categoryC);
+            
+            categoryA.getChildren().add(categoryB);
+            categoryB.getChildren().add(categoryC);
+            categoryC.getChildren().add(categoryD);
+
+            // when & then - A의 부모를 D로 설정 시도
+            assertThatThrownBy(() -> 
+                categoryValidator.validateCircularReference(categoryA, categoryD))
+                .isInstanceOf(CategoryException.CircularReference.class)
+                .hasMessageContaining("순환 참조가 발생합니다");
+        }
+
+        @Test
+        @DisplayName("성공 - 순환 참조가 아닌 정상 케이스")
+        void validateCircularReference_NoCircular_Success() {
+            // given: A→B, C→D 독립 구조
+            Category categoryA = createCategory(1L, "전자제품", null);
+            Category categoryB = createCategory(2L, "스마트폰", categoryA);
+            Category categoryC = createCategory(3L, "패션", null);
+            Category categoryD = createCategory(4L, "의류", categoryC);
+            
+            categoryA.getChildren().add(categoryB);
+            categoryC.getChildren().add(categoryD);
+
+            // when & then - B의 부모를 C로 설정 (순환 참조 아님)
+            assertThatCode(() -> 
+                categoryValidator.validateCircularReference(categoryB, categoryC))
+                .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("성공 - 부모를 null로 설정")
+        void validateCircularReference_ParentAsNull_Success() {
+            // given
+            Category categoryA = createCategory(1L, "전자제품", null);
+
+            // when & then - 부모를 null로 설정
+            assertThatCode(() -> 
+                categoryValidator.validateCircularReference(categoryA, null))
+                .doesNotThrowAnyException();
         }
     }
 
@@ -177,6 +256,7 @@ class CategoryValidatorTest {
         return category;
     }
 
+    // TODO: service와 동일한 방식이라서 통합 필요
     private void setFieldValue(Object target, String fieldName, Object value) {
         try {
             var field = target.getClass().getDeclaredField(fieldName);

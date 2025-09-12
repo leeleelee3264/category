@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import me.leelee.category.common.dto.ApiResponse;
 import me.leelee.category.dto.CategoryCreateRequest;
 import me.leelee.category.dto.CategoryResult;
+import me.leelee.category.dto.CategoryUpdateRequest;
 import me.leelee.category.service.CategoryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -37,5 +38,14 @@ public class CategoryController {
     public ApiResponse<CategoryResult> getCategoryById(@PathVariable Long id) {
         CategoryResult category = categoryService.getCategoryWithChildren(id);
         return ApiResponse.success(category);
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<CategoryResult> updateCategory(
+            @PathVariable Long id,
+            @Valid @RequestBody CategoryUpdateRequest request
+    ) {
+        CategoryResult result = categoryService.updateCategory(id, request);
+        return ApiResponse.success(result);
     }
 }
