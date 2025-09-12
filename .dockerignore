@@ -1,0 +1,25 @@
+# Ignore unnecessary files for Docker build
+*.md
+.git
+.gitignore
+.gradle
+build/
+!build/libs/
+.idea
+*.iml
+*.log
+.DS_Store
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Gradle wrapper (already included in gradle image)
+gradlew
+gradlew.bat
+gradle/
+
+# Test and development files
+src/test/
+*.tmp
+*.swp
+*~
