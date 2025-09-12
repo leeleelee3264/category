@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -66,7 +67,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest("디지털기기", 999L, false);
 
             // when
-            mockMvc.perform(put("/categories/" + categoryId)
+            mockMvc.perform(patch("/categories/" + categoryId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -108,7 +109,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest(null, null, true);
 
             // when - 자식을 루트로 이동
-            mockMvc.perform(put("/categories/" + childId)
+            mockMvc.perform(patch("/categories/" + childId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -163,7 +164,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest("모바일기기", categoryCId, true);
 
             // when - B를 C의 자식으로 이동하면서 이름 변경
-            mockMvc.perform(put("/categories/" + categoryBId)
+            mockMvc.perform(patch("/categories/" + categoryBId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -192,7 +193,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest("새이름", null, false);
 
             // when & then
-            mockMvc.perform(put("/categories/999")
+            mockMvc.perform(patch("/categories/999")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -243,7 +244,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest(null, categoryAId, true);
 
             // when - B의 "스마트폰"을 A로 이동 시도 (A에 이미 "스마트폰" 존재)
-            mockMvc.perform(put("/categories/" + smartphoneBId)
+            mockMvc.perform(patch("/categories/" + smartphoneBId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -290,7 +291,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest(null, categoryCId, true);
 
             // when - A의 부모를 C로 설정 시도 (A→B→C이므로 순환 참조)
-            mockMvc.perform(put("/categories/" + categoryAId)
+            mockMvc.perform(patch("/categories/" + categoryAId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -337,7 +338,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest(null, categoryCId, true);
 
             // when - B의 부모를 A에서 C로 변경 (이름은 유지)
-            mockMvc.perform(put("/categories/" + categoryBId)
+            mockMvc.perform(patch("/categories/" + categoryBId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -389,7 +390,7 @@ class CategoryUpdateIntegrationTest {
             CategoryUpdateRequest updateRequest = new CategoryUpdateRequest("모바일기기", parentId, true);
 
             // when - 루트 카테고리를 다른 카테고리의 자식으로 이동
-            mockMvc.perform(put("/categories/" + rootId)
+            mockMvc.perform(patch("/categories/" + rootId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())
@@ -450,7 +451,7 @@ class CategoryUpdateIntegrationTest {
             );
 
             // when - 이름만 변경하고 부모는 그대로 유지
-            mockMvc.perform(put("/categories/" + childId)
+            mockMvc.perform(patch("/categories/" + childId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andDo(print())

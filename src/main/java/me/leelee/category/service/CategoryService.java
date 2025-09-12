@@ -63,7 +63,7 @@ public class CategoryService {
             updateParent(category, request.parentId());
         }
 
-        if (request.name() != null) {
+        if (request.name() != null && !request.name().isBlank()) {
             updateName(category, request.name());
         }
 

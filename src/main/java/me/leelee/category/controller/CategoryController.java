@@ -8,6 +8,7 @@ import me.leelee.category.dto.CategoryUpdateRequest;
 import me.leelee.category.service.CategoryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PatchMapping;
 
 import java.util.List;
 
@@ -40,11 +41,12 @@ public class CategoryController {
         return ApiResponse.success(category);
     }
 
-    @PutMapping("/{id}")
+    @PatchMapping("/{id}")
     public ApiResponse<CategoryResult> updateCategory(
             @PathVariable Long id,
             @Valid @RequestBody CategoryUpdateRequest request
     ) {
+
         CategoryResult result = categoryService.updateCategory(id, request);
         return ApiResponse.success(result);
     }
