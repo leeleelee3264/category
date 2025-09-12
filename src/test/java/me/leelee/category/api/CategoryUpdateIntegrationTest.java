@@ -23,11 +23,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// TODO: 통합 테스트에 input valid 체크까지 해야 할까?
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@DisplayName("Category 통합 테스트")
+@DisplayName("Category 수정 테스트")
 class CategoryUpdateIntegrationTest {
 
     @Autowired

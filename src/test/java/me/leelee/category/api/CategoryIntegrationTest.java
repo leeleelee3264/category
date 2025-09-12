@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@DisplayName("Category 통합 테스트")
+@DisplayName("Category 통합 테스트 (수정 제외)")
 class CategoryIntegrationTest {
 
     @Autowired

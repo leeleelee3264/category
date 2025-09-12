@@ -168,7 +168,6 @@ class CategoryServiceTest {
         void getAllCategoriesAsTree_Success() {
             // given
             // 루트 카테고리들
-            // TODO: fixture를 따로 빼둬야 할 거 같음. 이것 떄문에 테스트코드 분량이 너무 길어짐
             Category electronics = new Category("전자제품");
             setFieldValue(electronics, "id", 1L);
             setFieldValue(electronics, "depth", 0);
@@ -197,7 +196,7 @@ class CategoryServiceTest {
             setFieldValue(samsung, "depth", 2);
             smartphone.getChildren().add(samsung);
             
-            given(categoryRepository.findAll())
+            given(categoryRepository.findAllWithChildren())
                     .willReturn(List.of(electronics, fashion, smartphone, laptop, samsung));
 
             // when
@@ -228,14 +227,14 @@ class CategoryServiceTest {
             assertThat(samsungResult.parentId()).isEqualTo(3L);
             assertThat(samsungResult.children()).isEmpty();
             
-            verify(categoryRepository, times(1)).findAll();
+            verify(categoryRepository, times(1)).findAllWithChildren();
         }
 
         @Test
         @DisplayName("성공 - 빈 카테고리 목록 조회")
         void getAllCategoriesAsTree_EmptyList_Success() {
             // given
-            given(categoryRepository.findAll())
+            given(categoryRepository.findAllWithChildren())
                     .willReturn(List.of());
 
             // when
@@ -243,7 +242,7 @@ class CategoryServiceTest {
 
             // then
             assertThat(result).isEmpty();
-            verify(categoryRepository, times(1)).findAll();
+            verify(categoryRepository, times(1)).findAllWithChildren();
         }
 
         @Test
@@ -266,7 +265,7 @@ class CategoryServiceTest {
             setFieldValue(samsung, "depth", 2);
             smartphone.getChildren().add(samsung);
             
-            given(categoryRepository.findById(1L))
+            given(categoryRepository.findByIdWithChildren(1L))
                     .willReturn(Optional.of(electronics));
 
             // when
@@ -288,14 +287,14 @@ class CategoryServiceTest {
             assertThat(samsungResult.id()).isEqualTo(3L);
             assertThat(samsungResult.name()).isEqualTo("삼성");
             
-            verify(categoryRepository, times(1)).findById(1L);
+            verify(categoryRepository, times(1)).findByIdWithChildren(1L);
         }
 
         @Test
         @DisplayName("실패 - 존재하지 않는 카테고리 조회")
         void getCategoryWithChildren_NotFound_Fail() {
             // given
-            given(categoryRepository.findById(999L))
+            given(categoryRepository.findByIdWithChildren(999L))
                     .willReturn(Optional.empty());
 
             // when & then
@@ -303,7 +302,7 @@ class CategoryServiceTest {
                     .isInstanceOf(CategoryException.NotFound.class)
                     .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
             
-            verify(categoryRepository, times(1)).findById(999L);
+            verify(categoryRepository, times(1)).findByIdWithChildren(999L);
         }
     }
 
@@ -569,7 +568,7 @@ class CategoryServiceTest {
             setFieldValue(leafCategory, "id", 3L);
             setFieldValue(leafCategory, "depth", 1);
 
-            given(categoryRepository.findById(3L))
+            given(categoryRepository.findByIdWithChildren(3L))
                     .willReturn(Optional.of(leafCategory));
             doNothing().when(categoryValidator)
                     .validateHasNoChildren(leafCategory);
@@ -578,7 +577,7 @@ class CategoryServiceTest {
             categoryService.deleteCategory(3L);
 
             // then
-            verify(categoryRepository).findById(3L);
+            verify(categoryRepository).findByIdWithChildren(3L);
             verify(categoryValidator).validateHasNoChildren(leafCategory);
             verify(categoryRepository).delete(leafCategory);
         }
@@ -591,7 +590,7 @@ class CategoryServiceTest {
             setFieldValue(rootCategory, "id", 1L);
             setFieldValue(rootCategory, "depth", 0);
 
-            given(categoryRepository.findById(1L))
+            given(categoryRepository.findByIdWithChildren(1L))
                     .willReturn(Optional.of(rootCategory));
             doNothing().when(categoryValidator)
                     .validateHasNoChildren(rootCategory);
@@ -600,7 +599,7 @@ class CategoryServiceTest {
             categoryService.deleteCategory(1L);
 
             // then
-            verify(categoryRepository).findById(1L);
+            verify(categoryRepository).findByIdWithChildren(1L);
             verify(categoryValidator).validateHasNoChildren(rootCategory);
             verify(categoryRepository).delete(rootCategory);
         }
@@ -613,7 +612,7 @@ class CategoryServiceTest {
             setFieldValue(parentWithChildren, "id", 1L);
             setFieldValue(parentWithChildren, "depth", 0);
 
-            given(categoryRepository.findById(1L))
+            given(categoryRepository.findByIdWithChildren(1L))
                     .willReturn(Optional.of(parentWithChildren));
             doThrow(new CategoryException.HasChildren("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다"))
                     .when(categoryValidator)
@@ -624,7 +623,7 @@ class CategoryServiceTest {
                     .isInstanceOf(CategoryException.HasChildren.class)
                     .hasMessageContaining("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다");
 
-            verify(categoryRepository).findById(1L);
+            verify(categoryRepository).findByIdWithChildren(1L);
             verify(categoryValidator).validateHasNoChildren(parentWithChildren);
             verify(categoryRepository, never()).delete(any());
         }
@@ -633,7 +632,7 @@ class CategoryServiceTest {
         @DisplayName("실패 - 존재하지 않는 카테고리 삭제")
         void deleteCategory_NotFound_Fail() {
             // given
-            given(categoryRepository.findById(999L))
+            given(categoryRepository.findByIdWithChildren(999L))
                     .willReturn(Optional.empty());
 
             // when & then
@@ -641,7 +640,7 @@ class CategoryServiceTest {
                     .isInstanceOf(CategoryException.NotFound.class)
                     .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
 
-            verify(categoryRepository).findById(999L);
+            verify(categoryRepository).findByIdWithChildren(999L);
             verify(categoryValidator, never()).validateHasNoChildren(any());
             verify(categoryRepository, never()).delete(any());
         }

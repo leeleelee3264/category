@@ -39,7 +39,7 @@ public class CategoryService {
     }
 
     public List<CategoryResult> getAllCategories() {
-        List<Category> allCategories = categoryRepository.findAll();
+        List<Category> allCategories = categoryRepository.findAllWithChildren();
 
         return allCategories.stream()
                 .filter(category -> category.getParent() == null)
@@ -48,7 +48,7 @@ public class CategoryService {
     }
 
     public CategoryResult getCategoryWithChildren(Long id) {
-        Category category = categoryRepository.findById(id)
+        Category category = categoryRepository.findByIdWithChildren(id)
                 .orElseThrow(() -> new CategoryException.NotFound(id));
         return CategoryResult.from(category);
     }
@@ -112,7 +112,7 @@ public class CategoryService {
 
     @Transactional
     public void deleteCategory(Long id) {
-        Category category = categoryRepository.findById(id)
+        Category category = categoryRepository.findByIdWithChildren(id)
                 .orElseThrow(() -> new CategoryException.NotFound(id));
         
         categoryValidator.validateHasNoChildren(category);

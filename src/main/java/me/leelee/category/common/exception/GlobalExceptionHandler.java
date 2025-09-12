@@ -52,11 +52,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleDataIntegrityViolationException(DataIntegrityViolationException e) {
-        // 중복 키 에러의 경우 사용자에게 친화적인 메시지 제공
         if (e.getMessage() != null && e.getMessage().contains("Duplicate entry")) {
             return ApiResponse.error("이미 존재하는 데이터입니다. 다시 확인해주세요.");
         }
-        // 그 외의 무결성 위반
+
         return ApiResponse.error("데이터 무결성 제약 조건을 위반했습니다.");
     }
 
