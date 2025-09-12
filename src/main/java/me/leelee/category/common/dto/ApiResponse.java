@@ -18,6 +18,13 @@ public record ApiResponse<T>(
                 .build();
     }
 
+    public static ApiResponse<Void> noContent() {
+        return ApiResponse.<Void>builder()
+                .success(true)
+                .data(null)
+                .build();
+    }
+
     public static ApiResponse<Void> error(String message) {
         return ApiResponse.<Void>builder()
                 .success(false)

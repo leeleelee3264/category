@@ -162,6 +162,52 @@ class CategoryValidatorTest {
     }
 
     @Nested
+    @DisplayName("삭제 가능 여부 검증")
+    class ValidateHasNoChildren {
+
+        @Test
+        @DisplayName("성공 - 자식이 없는 말단 카테고리")
+        void validateHasNoChildren_LeafCategory_Success() {
+            // given
+            Category leafCategory = createCategory(3L, "스마트폰", parentCategory);
+            // 자식이 없는 상태로 설정됨 (기본)
+
+            // when & then
+            assertThatCode(() -> 
+                categoryValidator.validateHasNoChildren(leafCategory))
+                .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("성공 - 자식이 없는 루트 카테고리")
+        void validateHasNoChildren_RootCategoryWithoutChildren_Success() {
+            // given
+            Category rootCategory = createCategory(1L, "전자제품", null);
+            // 자식이 없는 상태로 설정됨 (기본)
+
+            // when & then
+            assertThatCode(() -> 
+                categoryValidator.validateHasNoChildren(rootCategory))
+                .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("실패 - 자식이 있는 카테고리는 삭제 불가")
+        void validateHasNoChildren_CategoryWithChildren_Fail() {
+            // given
+            Category parentCategoryWithChild = createCategory(1L, "전자제품", null);
+            Category childCategory = createCategory(2L, "스마트폰", parentCategoryWithChild);
+            parentCategoryWithChild.getChildren().add(childCategory);
+
+            // when & then
+            assertThatThrownBy(() -> 
+                categoryValidator.validateHasNoChildren(parentCategoryWithChild))
+                .isInstanceOf(CategoryException.HasChildren.class)
+                .hasMessageContaining("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다");
+        }
+    }
+
+    @Nested
     @DisplayName("순환 참조 검증")
     class ValidateCircularReference {
 

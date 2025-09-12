@@ -48,4 +48,10 @@ public class CategoryValidator {
             throw new CategoryException.CircularReference("순환 참조가 발생합니다.");
         }
     }
+
+    public void validateHasNoChildren(Category category) {
+        if (!category.getChildren().isEmpty()) {
+            throw new CategoryException.HasChildren("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다");
+        }
+    }
 }

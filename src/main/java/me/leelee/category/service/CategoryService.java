@@ -110,4 +110,16 @@ public class CategoryService {
         }
     }
 
+    @Transactional
+    public void deleteCategory(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new CategoryException.NotFound(id));
+        
+        categoryValidator.validateHasNoChildren(category);
+        
+        category.detachFromParent();
+        
+        categoryRepository.delete(category);
+    }
+
 }

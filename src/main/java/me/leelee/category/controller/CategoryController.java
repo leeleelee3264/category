@@ -48,4 +48,11 @@ public class CategoryController {
         CategoryResult result = categoryService.updateCategory(id, request);
         return ApiResponse.success(result);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ApiResponse<Void> deleteCategory(@PathVariable Long id) {
+        categoryService.deleteCategory(id);
+        return ApiResponse.noContent();
+    }
 }

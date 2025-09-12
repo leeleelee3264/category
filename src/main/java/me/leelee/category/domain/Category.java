@@ -123,4 +123,11 @@ public class Category {
         }
         return false;
     }
+
+    public void detachFromParent() {
+        if (this.parent != null) {
+            this.parent.getChildren().remove(this);
+            this.parent = null;
+        }
+    }
 }

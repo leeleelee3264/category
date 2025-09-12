@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -409,6 +410,173 @@ class CategoryIntegrationTest {
                     .andExpect(jsonPath("$.message").value("카테고리를 찾을 수 없습니다: 999"));
         }
 
+    }
+
+    @Nested
+    @DisplayName("카테고리 삭제 통합 테스트")
+    class DeleteCategoryIntegration {
+
+        @Test
+        @DisplayName("성공 - 말단 카테고리 삭제")
+        void deleteCategory_LeafCategory_Success() throws Exception {
+            // given - 계층 구조 생성
+            CategoryCreateRequest electronicsRequest = new CategoryCreateRequest("전자제품", null);
+            MvcResult electronicsResult = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(electronicsRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long electronicsId = objectMapper.readTree(electronicsResult.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            CategoryCreateRequest smartphoneRequest = new CategoryCreateRequest("스마트폰", electronicsId);
+            MvcResult smartphoneResult = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(smartphoneRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long smartphoneId = objectMapper.readTree(smartphoneResult.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            // when - 말단 카테고리(스마트폰) 삭제
+            mockMvc.perform(delete("/categories/" + smartphoneId))
+                    .andDo(print())
+                    .andExpect(status().isNoContent());
+
+            // then - 삭제 후 트리 구조 확인
+            mockMvc.perform(get("/categories"))
+                    .andDo(print())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.length()").value(1))
+                    .andExpect(jsonPath("$.data[0].name").value("전자제품"))
+                    .andExpect(jsonPath("$.data[0].children.length()").value(0)); // 스마트폰 삭제됨
+        }
+
+        @Test
+        @DisplayName("성공 - 자식 없는 루트 카테고리 삭제")
+        void deleteCategory_RootCategoryWithoutChildren_Success() throws Exception {
+            // given
+            CategoryCreateRequest request = new CategoryCreateRequest("전자제품", null);
+            MvcResult result = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long categoryId = objectMapper.readTree(result.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            // when
+            mockMvc.perform(delete("/categories/" + categoryId))
+                    .andDo(print())
+                    .andExpect(status().isNoContent());
+
+            // then - 빈 카테고리 목록 확인
+            mockMvc.perform(get("/categories"))
+                    .andDo(print())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.length()").value(0));
+        }
+
+        @Test
+        @DisplayName("실패 - 자식이 있는 카테고리 삭제 시도 (400 Bad Request)")
+        void deleteCategory_CategoryWithChildren_Fail() throws Exception {
+            // given - 부모-자식 구조 생성
+            CategoryCreateRequest parentRequest = new CategoryCreateRequest("전자제품", null);
+            MvcResult parentResult = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(parentRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long parentId = objectMapper.readTree(parentResult.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            CategoryCreateRequest childRequest = new CategoryCreateRequest("스마트폰", parentId);
+            mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(childRequest)))
+                    .andExpect(status().isCreated());
+
+            // when & then - 자식이 있는 부모 삭제 시도
+            mockMvc.perform(delete("/categories/" + parentId))
+                    .andDo(print())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.message").value("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다"));
+
+            // then - 카테고리가 삭제되지 않았는지 확인
+            mockMvc.perform(get("/categories/" + parentId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.name").value("전자제품"));
+        }
+
+        @Test
+        @DisplayName("실패 - 존재하지 않는 카테고리 삭제 (404 Not Found)")
+        void deleteCategory_NotFound_Fail() throws Exception {
+            // when & then
+            mockMvc.perform(delete("/categories/999"))
+                    .andDo(print())
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.message").value("카테고리를 찾을 수 없습니다: 999"));
+        }
+
+        @Test
+        @DisplayName("삭제 후 트리 구조 정합성 확인")
+        void deleteCategory_TreeStructureIntegrityAfterDeletion() throws Exception {
+            // given - 복잡한 계층 구조 생성
+            // 전자제품
+            //   ├─ 스마트폰
+            //   │    └─ 삼성
+            //   └─ 노트북
+            CategoryCreateRequest electronicsRequest = new CategoryCreateRequest("전자제품", null);
+            MvcResult electronicsResult = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(electronicsRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long electronicsId = objectMapper.readTree(electronicsResult.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            CategoryCreateRequest smartphoneRequest = new CategoryCreateRequest("스마트폰", electronicsId);
+            MvcResult smartphoneResult = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(smartphoneRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long smartphoneId = objectMapper.readTree(smartphoneResult.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            CategoryCreateRequest samsungRequest = new CategoryCreateRequest("삼성", smartphoneId);
+            MvcResult samsungResult = mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(samsungRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            Long samsungId = objectMapper.readTree(samsungResult.getResponse().getContentAsString())
+                    .get("data").get("id").asLong();
+
+            CategoryCreateRequest laptopRequest = new CategoryCreateRequest("노트북", electronicsId);
+            mockMvc.perform(post("/categories")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(laptopRequest)))
+                    .andExpect(status().isCreated());
+
+            // when - 말단 카테고리(삼성) 삭제
+            mockMvc.perform(delete("/categories/" + samsungId))
+                    .andExpect(status().isNoContent());
+
+            // then - 삭제 후 트리 구조 확인
+            mockMvc.perform(get("/categories"))
+                    .andDo(print())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.length()").value(1)) // 전자제품만
+                    .andExpect(jsonPath("$.data[0].children.length()").value(2)); // 스마트폰, 노트북
+
+            // 스마트폰의 자식이 없어졌는지 확인
+            mockMvc.perform(get("/categories/" + smartphoneId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.children.length()").value(0));
+        }
     }
 
 }

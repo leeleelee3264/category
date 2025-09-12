@@ -557,6 +557,96 @@ class CategoryServiceTest {
         }
     }
 
+    @Nested
+    @DisplayName("카테고리 삭제")
+    class DeleteCategory {
+
+        @Test
+        @DisplayName("성공 - 말단 카테고리 삭제")
+        void deleteCategory_LeafCategory_Success() {
+            // given
+            Category leafCategory = new Category("스마트폰");
+            setFieldValue(leafCategory, "id", 3L);
+            setFieldValue(leafCategory, "depth", 1);
+
+            given(categoryRepository.findById(3L))
+                    .willReturn(Optional.of(leafCategory));
+            doNothing().when(categoryValidator)
+                    .validateHasNoChildren(leafCategory);
+
+            // when
+            categoryService.deleteCategory(3L);
+
+            // then
+            verify(categoryRepository).findById(3L);
+            verify(categoryValidator).validateHasNoChildren(leafCategory);
+            verify(categoryRepository).delete(leafCategory);
+        }
+
+        @Test
+        @DisplayName("성공 - 자식 없는 루트 카테고리 삭제")
+        void deleteCategory_RootCategoryWithoutChildren_Success() {
+            // given
+            Category rootCategory = new Category("전자제품");
+            setFieldValue(rootCategory, "id", 1L);
+            setFieldValue(rootCategory, "depth", 0);
+
+            given(categoryRepository.findById(1L))
+                    .willReturn(Optional.of(rootCategory));
+            doNothing().when(categoryValidator)
+                    .validateHasNoChildren(rootCategory);
+
+            // when
+            categoryService.deleteCategory(1L);
+
+            // then
+            verify(categoryRepository).findById(1L);
+            verify(categoryValidator).validateHasNoChildren(rootCategory);
+            verify(categoryRepository).delete(rootCategory);
+        }
+
+        @Test
+        @DisplayName("실패 - 자식이 있는 카테고리 삭제 불가")
+        void deleteCategory_CategoryWithChildren_Fail() {
+            // given
+            Category parentWithChildren = new Category("전자제품");
+            setFieldValue(parentWithChildren, "id", 1L);
+            setFieldValue(parentWithChildren, "depth", 0);
+
+            given(categoryRepository.findById(1L))
+                    .willReturn(Optional.of(parentWithChildren));
+            doThrow(new CategoryException.HasChildren("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다"))
+                    .when(categoryValidator)
+                    .validateHasNoChildren(parentWithChildren);
+
+            // when & then
+            assertThatThrownBy(() -> categoryService.deleteCategory(1L))
+                    .isInstanceOf(CategoryException.HasChildren.class)
+                    .hasMessageContaining("하위 카테고리가 존재하는 카테고리는 삭제할 수 없습니다");
+
+            verify(categoryRepository).findById(1L);
+            verify(categoryValidator).validateHasNoChildren(parentWithChildren);
+            verify(categoryRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("실패 - 존재하지 않는 카테고리 삭제")
+        void deleteCategory_NotFound_Fail() {
+            // given
+            given(categoryRepository.findById(999L))
+                    .willReturn(Optional.empty());
+
+            // when & then
+            assertThatThrownBy(() -> categoryService.deleteCategory(999L))
+                    .isInstanceOf(CategoryException.NotFound.class)
+                    .hasMessageContaining("카테고리를 찾을 수 없습니다: 999");
+
+            verify(categoryRepository).findById(999L);
+            verify(categoryValidator, never()).validateHasNoChildren(any());
+            verify(categoryRepository, never()).delete(any());
+        }
+    }
+
     private void setFieldValue(Object target, String fieldName, Object value) {
         try {
             var field = target.getClass().getDeclaredField(fieldName);
